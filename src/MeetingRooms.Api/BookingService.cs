@@ -53,8 +53,7 @@ public class BookingService(AppDbContext db)
             CreatedAt = NowUtc(),
         };
 
-        var attendeeIds = new List<int> { user.Id };
-        attendeeIds.AddRange(req.ParticipantIds ?? []);
+        var attendeeIds = Attendees(user, req.ParticipantIds);
         foreach (var uid in attendeeIds)
             booking.Participants.Add(new BookingParticipant { UserId = uid });
 
@@ -96,6 +95,10 @@ public class BookingService(AppDbContext db)
     /// </summary>
     public Task<List<SuggestionDto>> SuggestSlotsAsync(User user, SuggestionRequest req) =>
         throw new BookingException(501, "Not implemented yet");
+
+    /// <summary>Người tham dự = người gọi API + participantIds, đã loại trùng và sắp xếp tăng dần.</summary>
+    private static List<int> Attendees(User user, IEnumerable<int>? participantIds) =>
+        (participantIds ?? []).Append(user.Id).Distinct().Order().ToList();
 
     private async Task<BookingDto> ToDtoAsync(Booking b)
     {
