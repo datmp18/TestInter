@@ -34,6 +34,9 @@ public class BookingService(AppDbContext db)
         var start = Normalize(req.StartTime);
         var end = Normalize(req.EndTime);
 
+        if (end <= start)
+            throw new BookingException(400, "endTime must be after startTime");
+
         if (start < NowUtc())
             throw new BookingException(400, "Cannot book in the past");
 
