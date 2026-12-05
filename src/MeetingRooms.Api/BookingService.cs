@@ -53,7 +53,7 @@ public class BookingService(AppDbContext db)
             CreatedAt = NowUtc(),
         };
 
-        var attendeeIds = Attendees(user, req.ParticipantIds);
+        var attendeeIds = await ResolveAttendeesAsync(user, req.ParticipantIds);
         foreach (var uid in attendeeIds)
             booking.Participants.Add(new BookingParticipant { UserId = uid });
 
@@ -96,9 +96,22 @@ public class BookingService(AppDbContext db)
     public Task<List<SuggestionDto>> SuggestSlotsAsync(User user, SuggestionRequest req) =>
         throw new BookingException(501, "Not implemented yet");
 
-    /// <summary>Người tham dự = người gọi API + participantIds, đã loại trùng và sắp xếp tăng dần.</summary>
-    private static List<int> Attendees(User user, IEnumerable<int>? participantIds) =>
-        (participantIds ?? []).Append(user.Id).Distinct().Order().ToList();
+    /// <summary>
+    /// Người tham dự = người gọi API + participantIds, đã loại trùng và sắp xếp tăng dần.
+    /// Trả 400 nếu có id người dùng không tồn tại (thay vì để vỡ khoá ngoại thành lỗi 500).
+    /// </summary>
+    private async Task<List<int>> ResolveAttendeesAsync(User user, IEnumerable<int>? participantIds)
+    {
+        var ids = (participantIds ?? []).Append(user.Id).Distinct().Order().ToList();
+        var others = ids.Where(id => id != user.Id).ToList();
+        if (others.Count == 0) return ids;
+
+        var existing = await db.Users.Where(u => others.Contains(u.Id)).Select(u => u.Id).ToListAsync();
+        var unknown = others.Except(existing).ToList();
+        if (unknown.Count > 0)
+            throw new BookingException(400, $"Unknown participant id(s): {string.Join(", ", unknown)}");
+        return ids;
+    }
 
     private async Task<BookingDto> ToDtoAsync(Booking b)
     {
