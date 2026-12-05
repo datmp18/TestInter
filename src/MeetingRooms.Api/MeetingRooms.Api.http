@@ -1,0 +1,44 @@
+@host = http://localhost:5000
+
+GET {{host}}/rooms
+
+###
+
+
+
+POST {{host}}/bookings
+X-User-Id: 1
+Content-Type: application/json
+
+{
+  "roomId": 1,
+  "title": "Demo",
+  "startTime": "2027-01-05T09:00:00+07:00",
+  "endTime": "2027-01-05T10:00:00+07:00",
+  "participantIds": [2]
+}
+
+###
+
+GET {{host}}/bookings?day=2027-01-05
+X-User-Id: 1
+
+###
+
+DELETE {{host}}/bookings/1
+X-User-Id: 1
+
+###
+
+POST {{host}}/suggestions
+X-User-Id: 1
+Content-Type: application/json
+
+{
+  "participantIds": [2],
+  "durationMinutes": 60,
+  "searchFrom": "2027-01-04T08:00:00+07:00",
+  "searchTo": "2027-01-08T18:00:00+07:00",
+  "minCapacity": 4,
+  "limit": 5
+}
