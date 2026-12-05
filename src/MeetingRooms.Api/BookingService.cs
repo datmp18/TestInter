@@ -86,6 +86,8 @@ public class BookingService(AppDbContext db)
     {
         var booking = await db.Bookings.FindAsync(bookingId)
                       ?? throw new BookingException(404, "Booking not found");
+        if (booking.UserId != user.Id && !user.IsAdmin)
+            throw new BookingException(403, "Only the creator of the booking or an admin can cancel it");
         db.Bookings.Remove(booking);
         await db.SaveChangesAsync();
     }
