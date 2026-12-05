@@ -13,9 +13,14 @@ public class BookingService(AppDbContext db)
     /// </summary>
     public static DateTime Normalize(DateTimeOffset value) => value.UtcDateTime;
 
+    /// <summary>
+    /// Tìm booking chồng lên khoảng nửa mở [start, end) trong cùng phòng.
+    /// Hai khoảng [a, b) và [c, d) chồng nhau khi và chỉ khi a &lt; d và c &lt; b,
+    /// nên hai lịch nối tiếp (9:00–10:00 và 10:00–11:00) không bị coi là trùng.
+    /// </summary>
     public Task<Booking?> FindConflictAsync(int roomId, DateTime start, DateTime end) =>
         db.Bookings
-            .Where(b => b.RoomId == roomId && b.StartTime <= end && b.EndTime >= start)
+            .Where(b => b.RoomId == roomId && b.StartTime < end && b.EndTime > start)
             .FirstOrDefaultAsync();
 
     public async Task<BookingDto> CreateBookingAsync(User user, BookingCreateRequest req)
