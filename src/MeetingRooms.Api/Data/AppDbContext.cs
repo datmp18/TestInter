@@ -28,6 +28,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         m.Entity<Booking>().ToTable("bookings");
         m.Entity<Booking>().HasIndex(b => new { b.RoomId, b.StartTime });
+        // GET /bookings?day=... lọc theo StartTime trên mọi phòng
+        m.Entity<Booking>().HasIndex(b => b.StartTime);
         m.Entity<Booking>()
             .HasOne(b => b.Room).WithMany().HasForeignKey(b => b.RoomId);
         m.Entity<Booking>()

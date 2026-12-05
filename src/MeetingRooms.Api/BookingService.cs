@@ -59,27 +59,36 @@ public class BookingService(AppDbContext db)
 
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        return await ToDtoAsync(booking);
+        // Đã có đủ dữ liệu trong bộ nhớ, không cần query lại room/user/participants.
+        return new BookingDto(
+            booking.Id, room.Id, room.Name, user.Id, user.Name,
+            booking.Title, booking.StartTime, booking.EndTime, attendeeIds);
     }
 
+    /// <summary>
+    /// Một câu SQL duy nhất (JOIN rooms, users, booking_participants) thay vì 3 câu cho mỗi booking (N+1).
+    /// Lọc theo ngày dùng index trên StartTime; lọc theo phòng + ngày dùng index (RoomId, StartTime).
+    /// </summary>
     public async Task<List<BookingDto>> ListBookingsAsync(DateOnly? day, int? roomId)
     {
-        var query = db.Bookings.AsQueryable();
+        var query = db.Bookings.AsNoTracking();
         if (day is not null)
         {
-            var dayStart = day.Value.ToDateTime(TimeOnly.MinValue);
+            // "day" là ngày theo UTC, nhất quán với quy ước lưu/trả về UTC của hệ thống.
+            var dayStart = DateTime.SpecifyKind(day.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
             var dayEnd = dayStart.AddDays(1);
             query = query.Where(b => b.StartTime >= dayStart && b.StartTime < dayEnd);
         }
         if (roomId is not null)
             query = query.Where(b => b.RoomId == roomId);
 
-        var bookings = await query.OrderBy(b => b.StartTime).ToListAsync();
-
-        var result = new List<BookingDto>();
-        foreach (var b in bookings)
-            result.Add(await ToDtoAsync(b));
-        return result;
+        return await query
+            .OrderBy(b => b.StartTime).ThenBy(b => b.Id)
+            .Select(b => new BookingDto(
+                b.Id, b.RoomId, b.Room!.Name, b.UserId, b.User!.Name,
+                b.Title, b.StartTime, b.EndTime,
+                b.Participants.OrderBy(p => p.UserId).Select(p => p.UserId).ToList()))
+            .ToListAsync();
     }
 
     public async Task DeleteBookingAsync(int bookingId, User user)
@@ -113,19 +122,5 @@ public class BookingService(AppDbContext db)
         if (unknown.Count > 0)
             throw new BookingException(400, $"Unknown participant id(s): {string.Join(", ", unknown)}");
         return ids;
-    }
-
-    private async Task<BookingDto> ToDtoAsync(Booking b)
-    {
-        var room = await db.Rooms.FindAsync(b.RoomId);
-        var owner = await db.Users.FindAsync(b.UserId);
-        var participantIds = await db.BookingParticipants
-            .Where(p => p.BookingId == b.Id)
-            .Select(p => p.UserId)
-            .ToListAsync();
-
-        return new BookingDto(
-            b.Id, b.RoomId, room!.Name, b.UserId, owner!.Name,
-            b.Title, b.StartTime, b.EndTime, participantIds);
     }
 }
