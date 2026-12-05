@@ -40,6 +40,13 @@ public class BookingService(AppDbContext db)
         if (start < NowUtc())
             throw new BookingException(400, "Cannot book in the past");
 
+        var attendeeIds = await ResolveAttendeesAsync(user, req.ParticipantIds);
+
+        // Kiểm tra trùng lịch và INSERT phải nằm trong cùng một transaction, nếu không hai request
+        // đồng thời có thể cùng thấy "phòng trống" rồi cùng ghi. Với SQLite, BeginTransaction mặc định
+        // là BEGIN IMMEDIATE: lấy khoá ghi ngay từ đầu nên các transaction ghi chạy tuần tự.
+        await using var tx = await db.Database.BeginTransactionAsync();
+
         if (await FindConflictAsync(room.Id, start, end) is not null)
             throw new BookingException(409, "Room is already booked for this time");
 
@@ -52,13 +59,13 @@ public class BookingService(AppDbContext db)
             EndTime = end,
             CreatedAt = NowUtc(),
         };
-
-        var attendeeIds = await ResolveAttendeesAsync(user, req.ParticipantIds);
         foreach (var uid in attendeeIds)
             booking.Participants.Add(new BookingParticipant { UserId = uid });
 
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
+
         // Đã có đủ dữ liệu trong bộ nhớ, không cần query lại room/user/participants.
         return new BookingDto(
             booking.Id, room.Id, room.Name, user.Id, user.Name,
