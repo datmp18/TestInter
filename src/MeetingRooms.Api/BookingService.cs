@@ -8,6 +8,9 @@ namespace MeetingRooms.Api;
 
 public class BookingService(AppDbContext db)
 {
+    /// <summary>Ticket #42: số booking còn hiệu lực tối đa một người được giữ với vai trò người tạo.</summary>
+    public const int MaxActiveBookingsPerOrganizer = 3;
+
     private static DateTime NowUtc() => DateTime.UtcNow;
 
     /// <summary>
@@ -52,6 +55,12 @@ public class BookingService(AppDbContext db)
 
         if (await FindConflictAsync(room.Id, start, end) is not null)
             throw new BookingException(409, "Room is already booked for this time");
+
+        // Ticket #42: đếm trong cùng transaction để hai request đồng thời không cùng vượt giới hạn.
+        var activeAsOrganizer = await db.Bookings.CountAsync(b => b.UserId == user.Id && b.EndTime > NowUtc());
+        if (activeAsOrganizer >= MaxActiveBookingsPerOrganizer && !user.IsAdmin)
+            throw new BookingException(422,
+                $"You can hold at most {MaxActiveBookingsPerOrganizer} active bookings; cancel one before booking another");
 
         var booking = new Booking
         {
