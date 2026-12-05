@@ -76,7 +76,7 @@ Tìm được **8 lỗi** trên code gốc. Mỗi lỗi có một commit `Fix:` 
 
 - **Mô tả:** kiểm tra trùng và `INSERT` không nằm trong cùng transaction. 12 request song song cho cùng phòng và cùng giờ đều được tạo thành công.
 - **Vì sao sai:** mục 4 (không được có hai booking chồng nhau).
-- **Sửa:** bọc kiểm tra và INSERT trong một transaction `Serializable`. Với SQLite, em tin `Microsoft.Data.Sqlite` ánh xạ mức này thành `BEGIN IMMEDIATE`, nên các transaction ghi chạy tuần tự. Em chưa đối chiếu bằng log SQL, nhưng test đồng thời cho kết quả đúng: 12 request, 1 thành công, 11 trả 409.
+- **Sửa:** bọc kiểm tra và INSERT trong một transaction `Serializable`. Với SQLite, `Microsoft.Data.Sqlite` ánh xạ `Serializable` thành `BEGIN IMMEDIATE`: đã kiểm chứng bằng hai kết nối, khi một transaction `Serializable` đang mở thì kết nối thứ hai chạy `BEGIN IMMEDIATE` nhận `database is locked`. Test đồng thời cho kết quả đúng: 12 request, 1 thành công, 11 trả 409.
 - **Test:** `ConcurrentCreates_SameRoomSameTime_OnlyOneSucceeds`.
 
 ### Các thay đổi khác
