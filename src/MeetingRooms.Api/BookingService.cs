@@ -7,8 +7,11 @@ public class BookingService(AppDbContext db)
 {
     private static DateTime NowUtc() => DateTime.UtcNow;
 
-    /// <summary>Chuẩn hoá thời gian từ request để lưu vào DB.</summary>
-    public static DateTime Normalize(DateTimeOffset value) => value.DateTime;
+    /// <summary>
+    /// Chuẩn hoá thời gian từ request để lưu vào DB: đổi về UTC (Kind = Utc).
+    /// Lưu ý: <c>DateTimeOffset.DateTime</c> là giờ "trên đồng hồ" của offset gửi lên, không phải UTC.
+    /// </summary>
+    public static DateTime Normalize(DateTimeOffset value) => value.UtcDateTime;
 
     public Task<Booking?> FindConflictAsync(int roomId, DateTime start, DateTime end) =>
         db.Bookings
