@@ -228,7 +228,7 @@ File `review/CodeCanReview.cs` không nằm trong project, em **chưa build và 
    **Sửa:** chiếu sang DTO có kiểu rõ ràng.
 
 10. **Không escape ký tự đặc biệt của `LIKE`.** `%` và `_` trong keyword được coi là wildcard. Ngoài ra `LIKE` của SQLite chỉ không phân biệt hoa thường với ASCII, không đúng với tiếng Việt.
-    **Sửa:** escape bằng `ESCAPE '\'`, hoặc chuẩn hoá chữ hoa thường ở tầng ứng dụng.
+    **Sửa:** escape bằng `ESCAPE '\'`, hoặc chuẩn hoá chữ hoa thường ở tầng ứng dụng. Ngoài ra, `keyword` là `null` bị nội suy thành chuỗi rỗng, nên `LIKE '%%'` khớp mọi dòng. Cần kiểm tra `null` và từ chối keyword rỗng.
 
 11. **N+1 khi huỷ hàng loạt.** Mỗi id là một cặp SELECT và DELETE.
     **Sửa:** một câu DELETE có điều kiện quyền, hoặc tải một lần rồi kiểm tra trong bộ nhớ.
